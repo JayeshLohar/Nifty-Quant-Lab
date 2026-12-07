@@ -1,0 +1,10 @@
+.env
+.venv/
+__pycache__/
+*.egg-info/
+/data/
+logs/
+
+# Simulator reports (rebuilt by `python simulator/simulate.py ...`)
+/results/
+.DS_Store

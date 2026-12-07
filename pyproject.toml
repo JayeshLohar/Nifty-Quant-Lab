@@ -1,0 +1,14 @@
+# Makes the project's folders importable from every script (installed by requirements.txt's `-e .`),
+# so `python ingest/upstox/backfill.py` can import `database`, `simulator/simulate.py` can import `strategies` ...
+
+[project]
+name = "trading"
+version = "0.1.0"
+requires-python = ">=3.12"
+
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["daily_model*", "database*", "ingest*", "metrics*", "simulator*", "strategies*"]

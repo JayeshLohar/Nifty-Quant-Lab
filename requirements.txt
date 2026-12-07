@@ -1,0 +1,19 @@
+SQLAlchemy>=2.0
+psycopg[binary]>=3.2
+pandas>=2.2
+numpy>=1.26
+scipy>=1.13
+httpx>=0.27
+python-decouple>=3.8
+plotly>=5.24
+kotakneoapi>=3.0.13
+yfinance>=0.2.50
+scikit-learn>=1.6
+lightgbm>=4.7
+catboost>=1.2
+xgboost>=2.1
+shap>=0.46
+pyotp>=2.9
+
+# This project's own folders (pyproject.toml), so the scripts can import each other
+-e .
