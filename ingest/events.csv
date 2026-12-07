@@ -1,0 +1,10 @@
+# Market event calendar, loaded into the events table by `python ingest/events.py`.
+# One row per event: date (YYYY-MM-DD, IST), kind (lower_snake_case), description.
+# Fill from official sources (Union Budget, RBI MPC schedule, ECI results, FOMC calendar);
+# lines starting with # are ignored. The rows below are format examples only, not real dates.
+#
+# YYYY-MM-DD,budget,Union Budget
+# YYYY-MM-DD,rbi_policy,RBI MPC policy decision
+# YYYY-MM-DD,election_result,Lok Sabha election results
+# YYYY-MM-DD,fomc,US FOMC decision (announced after the Indian close)
+date,kind,description
