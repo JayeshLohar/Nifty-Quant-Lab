@@ -1,0 +1,117 @@
+# Daily NIFTY / SENSEX move model. Every setting lives here, so an experiment is a config change:
+# edit, then `python daily_model/training/train.py --experiment <name>`. Each report keeps a copy of this file.
+
+[data]
+first_date = 2024-01-01                 # earliest day loaded (the first 60 days only warm up σ)
+min_session_minutes = 120               # shorter sessions (muhurat, drills) are not trading days
+
+[target]
+sigma_days = 60                         # σ_D: std of daily returns over the 60 trading days before D
+sigma_min_days = 20                     # ... or over all of them while fewer: z (the target) starts on day 22, not 62
+neutral_band = 0.5                      # Bullish z > +0.5, Bearish z < -0.5, else Neutral
+severity_edges = [0.5, 1.0, 1.5, 2.5]   # |z| buckets: None / Low / Moderate / High / Very High
+
+[features]
+# 8:45 model: every global, India and calendar feature features.py computes
+at_0845 = [
+    "sp500_change", "sp500_change_5d", "nasdaq_change", "us_intraday",
+    "nikkei_gap", "nikkei_prev_change", "hsi_gap", "hsi_prev_change", "shanghai_gap",
+    "crude_change", "gold_change", "silver_change", "usdinr_change", "us10y_change_bps", "dxy_change",
+    "index_prev_change", "index_prev_close_pos", "index_prev_last_hour",
+    "vix_prev", "vix_prev_change", "pcr_prev", "days_since_last_session", "is_expiry_day",
+]
+# Feature groups added to at_0845 (every run time). Core only: --set 'features.groups=[]'
+groups = ["momentum"]
+# The past week up to the previous close: each day's z, 3 / 5-day moves in σ units, the up /
+# down streak, distance from the 5 / 10 / 20-day averages, the close in the 5-day range,
+# India VIX's 5-day change and level against its 20-day average, PCR's 5-day change
+momentum = [
+    "z_lag1", "z_lag2", "z_lag3", "z_lag4", "z_lag5", "ret_3d_z", "ret_5d_z", "up_streak",
+    "dist_ma5", "dist_ma10", "dist_ma20", "week_range_pos",
+    "vix_change_5d", "vix_vs_ma20", "pcr_change_5d",
+]
+# The models after the open (train.py --at 0945 | 1000 | 1015): the 8:45 features plus these, from
+# the 1-minute bars from 09:15 up to the run time (daily_model/opening.py)
+opening = [
+    "gap_today", "ret_prevclose_to_now", "ret_open_to_now", "range_so_far", "vix_change_so_far", "pcr_now",
+    "swing_count", "first_swing", "last_swing", "largest_swing", "retracement", "path_efficiency",
+    "gap_filled", "broke_prev_high", "broke_prev_low",
+]
+# A swing (up or down leg) turns only once the price has moved back this many σ of the day from
+# its high / low: 0.15 σ is ~30 NIFTY points at σ 0.8% and 24,000; smaller moves are wiggles
+swing_threshold = 0.15
+scale_global = false                    # experiment: divide each global change by its own recent std
+scale_days = 20
+
+[lags]
+# Days back (train.py --lags 1 2 3): 1 = the features above (the previous day's metrics), all of
+# them; 2 also adds the top_features most important of the day before; 3 also those of the day
+# before that. Chosen on the training days only, by a LightGBM's SHAP (training/lags.py)
+top_features = 10
+
+[validation]
+# train.py --split random (default): test_share of the days at random are the test days, val_share
+# of the rest the validation days (best iteration, calibration, Uncertain), the rest the fit days
+test_share = 0.10
+val_share = 0.10
+split_seed = 42                         # the same seed, the same days
+# train.py --split walk_forward: expanding folds, one test month each
+min_train_days = 500                    # a fold needs this many training days
+gap_days = 1                            # days dropped between training and the test month
+holdout_months = 3                      # the final test, kept out of every choice
+inner_val_months = 2                    # end of each fold's training: early stopping, calibration, Uncertain
+
+[models]
+use = ["lightgbm", "catboost", "xgboost", "mlp"]   # an "ensemble" of all of them is evaluated too
+seeds = 5                               # each tree model / MLP is trained with 5 seeds, their outputs averaged
+iterations = 20000                      # boosting rounds of each tree model, epochs of the MLP
+early_stopping_rounds = 0               # 0: every iteration runs; n: stop after n without a better validation loss
+keep_best_iteration = true              # predict with the iteration of lowest validation loss (false: the last)
+log_every = 1000                        # print the fit and validation loss every 1000 iterations (first seed)
+balance_classes = true                  # weight the direction classes equally
+
+[lightgbm]
+learning_rate = 0.001
+num_leaves = 7
+max_depth = 3
+min_child_samples = 30                  # min_data_in_leaf (the guide's 20, raised for ~38 features)
+colsample_bytree = 1.0                  # feature_fraction: every tree sees every feature (none dropped)
+subsample = 0.8                         # bagging_fraction
+subsample_freq = 1                      # bagging_freq
+reg_lambda = 5.0                        # lambda_l2
+verbose = -1
+
+[catboost]
+learning_rate = 0.001
+depth = 4
+rsm = 1.0                               # feature fraction per split: every feature (none dropped)
+l2_leaf_reg = 5
+verbose = false
+allow_writing_files = false             # no catboost_info/ folder
+
+[xgboost]
+learning_rate = 0.001
+max_depth = 3
+min_child_weight = 15                   # the guide's 10, raised for ~38 features
+subsample = 0.8
+colsample_bytree = 1.0                  # every tree sees every feature, as LightGBM
+reg_lambda = 5.0
+
+[mlp]
+# ~600 days is little for a network: small layers, small steps and a strong L2 penalty keep it
+# learning over thousands of epochs (64 / 32 units at 0.001, alpha 0.001 memorised the fit days in ~5)
+hidden_layers = [32, 16]                # 2 hidden layers of ReLU units: 32, then 16
+learning_rate = 0.0001                  # Adam's step size
+alpha = 3.0                             # L2 penalty on the weights
+batch_size = 32                         # days per weight update (one epoch = every fit day once)
+
+[uncertain]
+# "Uncertain" when the top probability is under the threshold. Chosen per fold on its
+# validation days: the lowest threshold whose directional hit rate beats the S&P 500
+# baseline's by `margin`, with at most `max_rate` of the days Uncertain
+thresholds = [0.40, 0.42, 0.44, 0.46, 0.48, 0.50, 0.52, 0.54, 0.56, 0.58, 0.60]
+margin = 0.03
+max_rate = 0.30
+
+[live]
+pcr_strikes = 20                        # live PCR: strikes within 20 steps of the spot, like the stored chains
