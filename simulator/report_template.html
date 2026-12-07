@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Simulator report</title>
+        <style>
+            :root {
+                --surface: #fcfcfb;
+                --page: #f9f9f7;
+                --ink: #0b0b0b;
+                --ink-2: #52514e;
+                --muted: #898781;
+                --grid: #e1e0d9;
+                --neg: #c03030;
+                --link: #2a78d6;
+            }
+            body {
+                margin: 0;
+                background: var(--page);
+                color: var(--ink);
+                font:
+                    14px/1.45 system-ui,
+                    -apple-system,
+                    "Segoe UI",
+                    sans-serif;
+            }
+            main {
+                max-width: 1400px;
+                margin: 0 auto;
+                padding: 16px;
+            }
+            h1 {
+                font-size: 20px;
+                margin: 8px 0 2px;
+            }
+            h2 {
+                font-size: 16px;
+                margin: 28px 0 8px;
+            }
+            .sub {
+                color: var(--ink-2);
+                margin-bottom: 16px;
+            }
+            .cards {
+                display: grid;
+                grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+                gap: 8px;
+            }
+            .card {
+                background: var(--surface);
+                border: 1px solid var(--grid);
+                border-radius: 8px;
+                padding: 10px 12px;
+            }
+            .card .k {
+                color: var(--muted);
+                font-size: 12px;
+            }
+            .card .v {
+                font-size: 16px;
+                font-weight: 600;
+            }
+            .panel {
+                background: var(--surface);
+                border: 1px solid var(--grid);
+                border-radius: 8px;
+                margin-top: 12px;
+            }
+            .tables {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 16px;
+            }
+            @media (max-width: 900px) {
+                .tables {
+                    grid-template-columns: 1fr;
+                }
+            }
+            .scroll {
+                max-height: 420px;
+                overflow: auto;
+                background: var(--surface);
+                border: 1px solid var(--grid);
+                border-radius: 8px;
+            }
+            table {
+                border-collapse: collapse;
+                width: 100%;
+                font-variant-numeric: tabular-nums;
+                font-size: 13px;
+            }
+            th,
+            td {
+                padding: 4px 8px;
+                border-bottom: 1px solid var(--grid);
+                text-align: left;
+                white-space: nowrap;
+            }
+            th {
+                position: sticky;
+                top: 0;
+                background: var(--surface);
+                color: var(--ink-2);
+                font-weight: 600;
+            }
+            td.neg {
+                color: var(--neg);
+            }
+            a {
+                color: var(--link);
+            }
+            .daynav {
+                display: flex;
+                gap: 8px;
+                align-items: center;
+                margin: 8px 0;
+            }
+            .daynav button,
+            .daynav select {
+                font: inherit;
+                padding: 4px 10px;
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <h1>__TITLE__</h1>
+            <div class="sub">__SUBTITLE__<br />__SLIPPAGE__</div>
+            <div class="cards">__CARDS__</div>
+
+            <h2>Capital</h2>
+            <div class="panel" id="overview"></div>
+            <div class="panel" id="periods"></div>
+
+            <div class="tables">
+                <div>
+                    <h2>By month</h2>
+                    <div class="scroll">__MONTHS__</div>
+                </div>
+                <div>
+                    <h2>By week</h2>
+                    <div class="scroll">__WEEKS__</div>
+                </div>
+            </div>
+
+            <h2>Costs</h2>
+            <div class="sub">
+                Rs per month (by the day each trade closed) and in total; gross = P&amp;L at the traded prices, before
+                slippage and costs.
+            </div>
+            <div class="scroll">__COSTS__</div>
+
+            <h2>Trades</h2>
+            <div class="scroll">__TRADES__</div>
+
+            <h2 id="day">Day chart</h2>
+            __NODAYS__
+            <div class="daynav">
+                <button onclick="stepDay(-1)">&larr; previous</button>
+                <select id="day-select" onchange="showDay(this.value, false)">
+                    __OPTIONS__
+                </select>
+                <button onclick="stepDay(1)">next &rarr;</button>
+            </div>
+            <div class="panel" id="day-chart"></div>
+        </main>
+        <script>
+            __PLOTLYJS__;
+        </script>
+        <script>
+            var OVERVIEW = __OVERVIEW__;
+            var PERIODS = __PERIODS__;
+            var DAYS = __DAYS__;
+            var DAY_LIST = Object.keys(DAYS).sort();
+            var CONFIG = { responsive: true, displaylogo: false };
+
+            function showDay(d, scroll) {
+                if (!DAYS[d]) return;
+                Plotly.react("day-chart", DAYS[d].data, DAYS[d].layout, CONFIG);
+                document.getElementById("day-select").value = d;
+                if (location.hash !== "#day=" + d) history.replaceState(null, "", "#day=" + d);
+                if (scroll) document.getElementById("day").scrollIntoView({ behavior: "smooth" });
+            }
+            function stepDay(k) {
+                var i = DAY_LIST.indexOf(document.getElementById("day-select").value) + k;
+                if (i >= 0 && i < DAY_LIST.length) showDay(DAY_LIST[i], false);
+            }
+            function dayFromHash() {
+                var m = location.hash.match(/^#day=(\d{4}-\d{2}-\d{2})/);
+                return m ? m[1] : null;
+            }
+            window.addEventListener("hashchange", function () {
+                var d = dayFromHash();
+                if (d) showDay(d, true);
+            });
+
+            Plotly.newPlot("overview", OVERVIEW.data, OVERVIEW.layout, CONFIG);
+            Plotly.newPlot("periods", PERIODS.data, PERIODS.layout, CONFIG);
+            document.getElementById("overview").on("plotly_click", function (e) {
+                var p = e.points[0];
+                if (p.customdata) showDay(p.customdata, true);
+            });
+            var start = dayFromHash() || __FIRST__;
+            if (start) showDay(start, !!dayFromHash());
+        </script>
+    </body>
+</html>

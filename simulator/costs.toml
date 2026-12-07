@@ -1,0 +1,45 @@
+# Cost, slippage and margin rates used by the simulator (simulator/costs.py).
+#
+# !!! VERIFY AGAINST THE CURRENT BROKER RATE CARD BEFORE TRUSTING ANY RESULT !!!
+#
+# Approximations from public rate cards and circulars, not authoritative numbers.
+# Each fee rate is a list of { from = date, rate = x }: an order uses the latest entry on
+# or before its date, so rate changes inside the simulated period are applied by date.
+# Add an entry whenever a budget or exchange circular changes a rate.
+
+[brokerage]
+per_order = [{ from = 2024-10-01, rate = 20.0 }]       # flat Rs per executed order (each leg entry / exit)
+
+[stt]
+option_sell = [                                         # fraction of premium, sell side only
+  { from = 2024-10-01, rate = 0.001 },
+  { from = 2026-04-01, rate = 0.0015 },                 # Budget 2026-27
+]
+option_exercise = [                                     # fraction of intrinsic value, long options expiring ITM
+  { from = 2024-10-01, rate = 0.00125 },
+  { from = 2026-04-01, rate = 0.0015 },                 # Budget 2026-27
+]
+
+[exchange]                                              # transaction charges, fraction of premium turnover
+NSE = [{ from = 2024-10-01, rate = 0.0003503 }]         # Nifty options
+BSE = [{ from = 2024-10-01, rate = 0.000325 }]          # Sensex options
+
+[sebi]
+per_crore = [{ from = 2024-10-01, rate = 10.0 }]        # Rs 10 per crore of turnover
+
+[stamp_duty]
+option_buy = [{ from = 2024-10-01, rate = 0.00003 }]    # 0.003% of premium, buy side only
+
+[gst]
+rate = [{ from = 2024-10-01, rate = 0.18 }]             # on brokerage + exchange charges + SEBI fee
+
+# Adverse slippage per unit per fill: max(points, pct x price). Stop fills are market
+# orders into a fast move and add stop_pct x price on top. No bid/ask in the data, so
+# these are assumptions.
+[slippage]
+NIFTY = { points = 0.10, pct = 0.004, stop_pct = 0.004 }
+SENSEX = { points = 0.20, pct = 0.005, stop_pct = 0.005 }
+
+[margin]
+naked_pct = 0.12              # naked shorts: fraction of contract value (spot x qty), ~SPAN + exposure
+expiry_day_extra_pct = 0.02   # added for naked shorts entered on their expiry day (SEBI extra ELM)
